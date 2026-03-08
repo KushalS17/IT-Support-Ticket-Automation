@@ -1,0 +1,658 @@
+{
+  "name": "IT Support Ticket Automation - Corrected",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "f11c395a-c662-4275-8a8f-508654f9a305",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -144,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "filePath": "/home/node/.n8n-files/sample_tickets_fixed.csv"
+      },
+      "id": "8679b01f-c5fd-4fc7-a4ff-a951b329c9a6",
+      "name": "Read Binary File",
+      "type": "n8n-nodes-base.readBinaryFile",
+      "typeVersion": 1,
+      "position": [
+        128,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fileFormat": "csv",
+        "options": {}
+      },
+      "id": "6359cbd6-f220-491b-8e72-563dd1966fcb",
+      "name": "Convert CSV to JSON",
+      "type": "n8n-nodes-base.spreadsheetFile",
+      "typeVersion": 2,
+      "position": [
+        368,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "455556b3-8e7a-4d50-9a9c-b7cdc1a0ce32",
+      "name": "Split Tickets",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        560,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.Priority }}",
+              "rightValue": "^(Low\nMedium\nHigh)$",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              },
+              "id": "4707f961-9e7f-43ba-bc69-31d9be6bf0f4"
+            }
+          ],
+          "combinator": "OR"
+        },
+        "options": {}
+      },
+      "id": "85948ec3-b8af-4ffa-8c86-eb05d6238bcb",
+      "name": "Validate Priority",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2224,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json['Is Duplicate'] }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              },
+              "id": "d4e607d9-43a5-4729-9fca-f371603578e9"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "458ebd35-4cfe-4a7a-80d8-8d7784aed2d4",
+      "name": "Check Duplicate",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1552,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "toFile",
+        "fileFormat": "csv",
+        "binaryPropertyName": "=data",
+        "options": {
+          "headerRow": true
+        }
+      },
+      "id": "da8c63d2-158a-4c48-abcf-1db140bd70f1",
+      "name": "Save Processed Tickets",
+      "type": "n8n-nodes-base.spreadsheetFile",
+      "typeVersion": 2,
+      "position": [
+        2288,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "toFile",
+        "fileFormat": "csv",
+        "options": {
+          "headerRow": true
+        }
+      },
+      "id": "aa16097b-5256-446f-9a59-4ac7a939c789",
+      "name": "Save Rejected Tickets",
+      "type": "n8n-nodes-base.spreadsheetFile",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const item = $input.item;\n\nreturn {\n  json: {\n    ...item.json,\n    \"Rejection Reason\": \"Invalid Email Format\",\n    \"Processed Time\": new Date().toISOString()\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        848,
+        528
+      ],
+      "id": "3f9bb81a-961e-454c-8642-f232627026af",
+      "name": "Email Rejection"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const item = $input.item;\n\nlet issueType = item.json[\"Issue Type\"];\nlet priority = item.json[\"Priority\"];\n\n// Normalize Issue Type\nif (issueType) {\n  issueType = issueType.toLowerCase().trim();\n  issueType = issueType.replace(/\\s+/g, \" \");\n}\n\n// Normalize Priority\nif (priority) {\n  priority = priority.toLowerCase().trim();\n  priority = priority.charAt(0).toUpperCase() + priority.slice(1);\n}\n\n// Create Ticket Key\nconst ticketKey = `${item.json.Email}_${issueType}_${item.json.Timestamp}`;\n\nreturn {\n  json: {\n    ...item.json,\n    \"Issue Type\": issueType,\n    \"Priority\": priority,\n    \"Ticket Key\": ticketKey\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        0
+      ],
+      "id": "8f01a0b6-7a7d-4fe6-ae87-1e4e3dafa73d",
+      "name": "Normalize Ticket"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const item = $input.item;\n\nreturn {\n  json: {\n    ...item.json,\n    \"Rejection Reason\": \"Invalid Priority\",\n    \"Processed Time\": new Date().toISOString()\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        176
+      ],
+      "id": "31a5072e-246b-4972-8e18-d3da4e9d75f3",
+      "name": "Priority Rejection"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const item = $input.item;\n\nconst priority = item.json[\"Priority\"];\nconst issueType = item.json[\"Issue Type\"];\n\nlet slaHours;\n\nswitch (priority) {\n  case \"High\":\n    slaHours = 4;\n    break;\n  case \"Medium\":\n    slaHours = 24;\n    break;\n  case \"Low\":\n    slaHours = 72;\n    break;\n  default:\n    slaHours = 24;\n}\n\nlet team = \"General Support\";\n\nswitch (issueType) {\n  case \"wifi\":\n    team = \"Network Team\";\n    break;\n  case \"login\":\n    team = \"IT Support\";\n    break;\n  case \"software\":\n    team = \"Application Support\";\n    break;\n  case \"hardware\":\n    team = \"Infrastructure Team\";\n    break;\n}\n\nconst deadline = new Date();\ndeadline.setHours(deadline.getHours() + slaHours);\n\nreturn {\n  json: {\n    ...item.json,\n    \"Assigned Team\": team,\n    \"SLA Deadline\": deadline.toISOString()\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2016,
+        16
+      ],
+      "id": "deff6638-349c-40d8-aba9-778a70fe8d6b",
+      "name": "Assign Team and SLA"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const item = $input.item;\n\nreturn {\n  json: {\n    ...item.json,\n    \"Rejection Reason\": \"Duplicate Ticket\",\n    \"Processed Time\": new Date().toISOString()\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1632,
+        288
+      ],
+      "id": "d9b91a77-b728-4b0b-9281-0e565cc5ba52",
+      "name": "Duplicate Rejection"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const item = $input.item;\n\nlet ticketId = item.json[\"Ticket ID\"];\n\nif (!ticketId || ticketId.trim() === \"\") {\n  const timestamp = Date.now();\n  const random = Math.floor(Math.random() * 1000);\n  ticketId = `TCK-${timestamp}-${random}`;\n}\n\nreturn {\n  json: {\n    ...item.json,\n    \"Ticket ID\": ticketId\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1776,
+        0
+      ],
+      "id": "12ca5f17-5f4d-447c-b34f-dc028a529375",
+      "name": "Generate TicketID"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const email = $json.Email || \"\";\n\n// email validation regex\nconst emailRegex = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;\n\nconst isValid = emailRegex.test(email);\n\nreturn {\n  json: {\n    ...$json,\n    emailValid: isValid\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        848,
+        -32
+      ],
+      "id": "7a4ed2e6-72ad-4755-b067-7917239f7a1c",
+      "name": "Validate Email"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "ea46565a-f28b-482a-8cdd-f650802380a5",
+              "leftValue": "={{$json.emailValid}}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        864,
+        224
+      ],
+      "id": "c52cae6e-ab48-498b-bdc5-2a05f1b4d32c",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const priority = ($json.Priority || \"\").trim().toLowerCase();\n\nlet normalizedPriority = \"\";\n\nif (priority === \"low\") normalizedPriority = \"Low\";\nelse if (priority === \"medium\") normalizedPriority = \"Medium\";\nelse if (priority === \"high\") normalizedPriority = \"High\";\nelse normalizedPriority = \"Invalid\";\n\nreturn {\n  json: {\n    ...$json,\n    Priority: normalizedPriority\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1056,
+        0
+      ],
+      "id": "b1b697af-eb0d-4f50-9bce-a2c7be5b57c0",
+      "name": "Normalize Priority"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "39f42a76-0655-4142-a4b3-31cb1af08775",
+              "leftValue": "={{$json.Priority}}",
+              "rightValue": "Invalid",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1152,
+        -240
+      ],
+      "id": "0ccb9ba7-9e47-4c5b-bacf-3f63e96ac0d7",
+      "name": "Check Priority"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nreturn items.map(item => {\n  return {\n    json: item.json\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2256,
+        32
+      ],
+      "id": "8a9e9571-f63b-4afa-8644-1ee9babaea89",
+      "name": "Combined tickets"
+    },
+    {
+      "parameters": {
+        "jsCode": "const allItems = [];\n\n// collect items from all input connections\nfor (let i = 0; i < $input.all().length; i++) {\n  const item = $input.all()[i];\n  allItems.push({\n    json: item.json\n  });\n}\n\nreturn allItems;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1648,
+        688
+      ],
+      "id": "4b55f21a-6a0b-4728-a2a6-92d68a74af69",
+      "name": "Combined rejection tickets"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst seen = {};\n\nfor (let i = 0; i < items.length; i++) {\n\n  const email = items[i].json.Email;\n  const issue = items[i].json[\"Issue Type\"];\n  const timestamp = new Date(items[i].json.Timestamp);\n\n  const key = `${email}_${issue}`;\n\n  if (!seen[key]) {\n    // first occurrence\n    seen[key] = timestamp;\n    items[i].json[\"Is Duplicate\"] = false;\n  } else {\n    const previousTime = seen[key];\n    const hours = (timestamp - previousTime) / (1000 * 60 * 60);\n\n    if (hours <= 24) {\n      items[i].json[\"Is Duplicate\"] = true;\n    } else {\n      items[i].json[\"Is Duplicate\"] = false;\n      seen[key] = timestamp;\n    }\n  }\n}\n\nreturn items;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1472,
+        -240
+      ],
+      "id": "5f9866fe-2372-47e6-86a7-04e7fb53da07",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1392,
+        592
+      ],
+      "id": "ef32c35c-544f-4848-852e-d38c8870a654",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Loop over input items and add a new field called 'myNewField' to the JSON of each one\nfor (const item of $input.all()) {\n  item.json.myNewField = 1;\n}\n\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        256
+      ],
+      "id": "e376535e-abe4-4258-a7c7-17fbf3059ec4",
+      "name": "Code in JavaScript1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read Binary File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Binary File": {
+      "main": [
+        [
+          {
+            "node": "Convert CSV to JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert CSV to JSON": {
+      "main": [
+        [
+          {
+            "node": "Validate Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Tickets": {
+      "main": [
+        [],
+        []
+      ]
+    },
+    "Email Rejection": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Duplicate Rejection": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Priority": {
+      "main": [
+        [],
+        []
+      ]
+    },
+    "Priority Rejection": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Normalize Ticket": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Duplicate": {
+      "main": [
+        [
+          {
+            "node": "Generate TicketID",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Duplicate Rejection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate TicketID": {
+      "main": [
+        [
+          {
+            "node": "Assign Team and SLA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assign Team and SLA": {
+      "main": [
+        [
+          {
+            "node": "Combined tickets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Processed Tickets": {
+      "main": [
+        []
+      ]
+    },
+    "Validate Email": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Normalize Priority",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Email Rejection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Priority": {
+      "main": [
+        [
+          {
+            "node": "Check Priority",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Priority": {
+      "main": [
+        [
+          {
+            "node": "Normalize Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Priority Rejection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Rejected Tickets": {
+      "main": [
+        []
+      ]
+    },
+    "Combined tickets": {
+      "main": [
+        [
+          {
+            "node": "Save Processed Tickets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combined rejection tickets": {
+      "main": [
+        [
+          {
+            "node": "Save Rejected Tickets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Check Duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Combined rejection tickets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "05e44965-5287-4c50-818c-d2e1f77e387e",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "2c8efd93cbc9f8b039c62fad09e49e96186db4beb1021383347c9788d9a3936a"
+  },
+  "id": "EBgEG6BfCaNHz7Fb",
+  "tags": []
+}
